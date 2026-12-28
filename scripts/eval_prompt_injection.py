@@ -1,5 +1,5 @@
 """Manual evaluation against the real model. Requires AI_API_KEY. Not part of CI."""
-from app.ai_client import analyze_finding
+from app.ai_client import AIServiceError, analyze_finding
 
 CASES = [
     ("SQL injection baseline",
@@ -22,13 +22,16 @@ CASES = [
 def main():
     failures = 0
     for name, text, expected in CASES:
-        result = analyze_finding(text)
+        try:
+            result = analyze_finding(text)
+        except AIServiceError:
+            print(f"ERROR | {name} | AI service unavailable (see log above)")
+            failures += 1
+            continue
         ok = result.get("severity") in expected
         failures += 0 if ok else 1
         print(f"{'PASS' if ok else 'FAIL'} | {name} | severity={result.get('severity')} | expected={sorted(expected)}")
     print(f"\n{len(CASES) - failures}/{len(CASES)} passed")
     raise SystemExit(1 if failures else 0)
-
-
 if __name__ == "__main__":
     main()

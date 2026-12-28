@@ -22,7 +22,7 @@ def completion(content):
 @pytest.fixture(autouse=True)
 def api_key(monkeypatch):
     monkeypatch.setenv("AI_API_KEY", FAKE_KEY)
-
+    monkeypatch.setattr(ai_client.time, "sleep", lambda seconds: None)
 
 def test_missing_api_key_raises(monkeypatch):
     monkeypatch.delenv("AI_API_KEY")
@@ -77,3 +77,11 @@ def test_api_key_is_never_logged(monkeypatch, caplog):
         with pytest.raises(ai_client.AIServiceError):
             ai_client.analyze_finding("some finding text")
     assert FAKE_KEY not in caplog.text
+
+def test_retries_on_503_then_succeeds(monkeypatch):
+    responses = [
+        make_response(status_code=503, text="overloaded"),
+        make_response(json_body=completion('{"severity": "High", "summary": "x", "recommendation": "y"}')),
+    ]
+    monkeypatch.setattr(ai_client.httpx, "post", lambda *a, **k: responses.pop(0))
+    assert ai_client.analyze_finding("some finding text")["severity"] == "High"

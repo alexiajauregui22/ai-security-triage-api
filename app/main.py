@@ -1,9 +1,15 @@
+import logging
 from typing import Literal
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, ValidationError
+
 from app.ai_client import AIServiceError, analyze_finding
 
-app = FastAPI(title="AI Security Triage API", version="1.0.0")
+logging.basicConfig(level=logging.INFO)
+
+app = FastAPI(title="AI Security Triage API", version="1.1.0")
+
 
 class FindingRequest(BaseModel):
     text: str = Field(..., min_length=10, max_length=2000, description="Security finding to analyze")
@@ -13,6 +19,7 @@ class FindingResponse(BaseModel):
     severity: Literal["Critical", "High", "Medium", "Low"]
     summary: str
     recommendation: str
+
 
 @app.get("/health")
 def health():

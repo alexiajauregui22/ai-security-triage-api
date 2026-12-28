@@ -8,7 +8,7 @@ import httpx
 logger = logging.getLogger(__name__)
 
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
-AI_MODEL = os.getenv("AI_MODEL", "gemini-3.8-flash")
+AI_MODEL = os.getenv("AI_MODEL", "gemini-3.6-flash")
 AI_REASONING_EFFORT = os.getenv("AI_REASONING_EFFORT", "low")
 AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "60"))
 AI_MAX_ATTEMPTS = int(os.getenv("AI_MAX_ATTEMPTS", "3"))

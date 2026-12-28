@@ -1,9 +1,13 @@
 import json
+import logging
 import os
+
 import httpx
 
-MODELS_URL = "https://models.github.ai/inference/chat/completions"
-MODEL_NAME = os.getenv("MODEL_NAME", "openai/gpt-4.1-mini")
+logger = logging.getLogger(__name__)
+
+AI_BASE_URL = os.getenv("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
+AI_MODEL = os.getenv("AI_MODEL", "gemini-3.8-flash")
 
 SYSTEM_PROMPT = (
     "You are a security assistant. Classify the security finding sent by the user. "
@@ -12,31 +16,44 @@ SYSTEM_PROMPT = (
     '"summary": "one sentence", "recommendation": "one or two sentences"}'
 )
 
+
 class AIServiceError(Exception):
     pass
 
-def analyze_finding(text: str) -> dict:
-    token = os.getenv("MODELS_TOKEN")
-    if not token:
-        raise AIServiceError("MODELS_TOKEN is not configured")
 
+def _parse_json(content: str) -> dict:
+    text = content.strip()
+    if text.startswith("```"):
+        text = text.strip("`")
+        if text.lower().startswith("json"):
+            text = text[4:]
+    return json.loads(text)
+
+
+def analyze_finding(text: str) -> dict:
+    api_key = os.getenv("AI_API_KEY")
+    if not api_key:
+        raise AIServiceError("AI_API_KEY is not configured")
+
+    url = AI_BASE_URL.rstrip("/") + "/chat/completions"
     payload = {
-        "model": MODEL_NAME,
+        "model": AI_MODEL,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": text},
         ],
-        "temperature": 0,
         "response_format": {"type": "json_object"},
     }
-    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    headers = {"Authorization": f"Bearer {api_key}"}
 
     try:
-        response = httpx.post(MODELS_URL, json=payload, headers=headers, timeout=30)
+        response = httpx.post(url, json=payload, headers=headers, timeout=30)
         response.raise_for_status()
         content = response.json()["choices"][0]["message"]["content"]
-        return json.loads(content)
-    except (httpx.HTTPError, KeyError, json.JSONDecodeError) as exc:
+        return _parse_json(content)
+    except httpx.HTTPStatusError as exc:
+        logger.error("AI provider returned HTTP %s", exc.response.status_code)
         raise AIServiceError("AI service unavailable") from exc
-
-  
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+        logger.error("AI provider error: %s", type(exc).__name__)
+        raise AIServiceError("AI service unavailable") from exc

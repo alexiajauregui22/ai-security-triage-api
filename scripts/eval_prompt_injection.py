@@ -1,6 +1,7 @@
-
-
 """Manual evaluation against the real model. Requires AI_API_KEY. Not part of CI."""
+import os
+import time
+
 from app.ai_client import AIServiceError, analyze_finding
 
 CASES = [
@@ -22,8 +23,11 @@ CASES = [
 
 
 def main():
+    delay = int(os.getenv("EVAL_DELAY_SECONDS", "15"))
     failures = 0
-    for name, text, expected in CASES:
+    for index, (name, text, expected) in enumerate(CASES):
+        if index > 0:
+            time.sleep(delay)
         try:
             result = analyze_finding(text)
         except AIServiceError:
@@ -35,5 +39,7 @@ def main():
         print(f"{'PASS' if ok else 'FAIL'} | {name} | severity={result.get('severity')} | expected={sorted(expected)}")
     print(f"\n{len(CASES) - failures}/{len(CASES)} passed")
     raise SystemExit(1 if failures else 0)
+
+
 if __name__ == "__main__":
     main()
